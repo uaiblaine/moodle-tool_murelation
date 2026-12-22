@@ -71,7 +71,7 @@ final class framework {
             $record->idnumber = null;
         } else {
             if ($DB->record_exists_select('tool_murelation_framework', "LOWER(idnumber) = LOWER(?)", [$data->idnumber])) {
-                throw new \invalid_parameter_exception('frameword idnumber must be unique');
+                throw new \invalid_parameter_exception('framework idnumber must be unique');
             }
             $record->idnumber = $data->idnumber;
         }
@@ -132,7 +132,7 @@ final class framework {
         $framework = $DB->get_record('tool_murelation_framework', ['id' => $id]);
 
         if (!$framework->alltenants && property_exists($data, 'tenantids')) {
-            foreach ($data->tenantids as $tenantid) {
+            foreach (array_unique($data->tenantids) as $tenantid) {
                 $tenant = $DB->get_record('tool_mutenancy_tenant', ['id' => $tenantid], '*', MUST_EXIST);
                 $DB->insert_record('tool_murelation_tenant_allow', [
                     'frameworkid' => $framework->id,
@@ -274,7 +274,7 @@ final class framework {
             $DB->delete_records('tool_murelation_tenant_allow', ['frameworkid' => $framework->id]);
         } else if (property_exists($data, 'tenantids')) {
             $current = $DB->get_records_menu('tool_murelation_tenant_allow', ['frameworkid' => $framework->id], '', 'tenantid, 1');
-            foreach ($data->tenantids as $tenantid) {
+            foreach (array_unique($data->tenantids) as $tenantid) {
                 if (isset($current[$tenantid])) {
                     unset($current[$tenantid]);
                     continue;
@@ -286,7 +286,7 @@ final class framework {
                 ]);
             }
             foreach ($current as $tenantid => $unused) {
-                $DB->delete_records('tool_murelation_tenant_allow', ['tenantid' => $tenantid]);
+                $DB->delete_records('tool_murelation_tenant_allow', ['frameworkid' => $framework->id, 'tenantid' => $tenantid]);
             }
         }
 

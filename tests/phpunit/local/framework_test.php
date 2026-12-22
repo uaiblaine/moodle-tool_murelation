@@ -125,7 +125,7 @@ final class framework_test extends \advanced_testcase {
             $this->fail('Exception expected');
         } catch (\core\exception\moodle_exception $ex) {
             $this->assertInstanceOf(\invalid_parameter_exception::class, $ex);
-            $this->assertSame('Invalid parameter value detected (frameword idnumber must be unique)', $ex->getMessage());
+            $this->assertSame('Invalid parameter value detected (framework idnumber must be unique)', $ex->getMessage());
         }
 
         try {
@@ -179,7 +179,7 @@ final class framework_test extends \advanced_testcase {
             'name' => 'Tridy',
             'visibility' => framework::VISIBILITY_EVERYBODY,
             'alltenants' => 0,
-            'tenantids' => [$tenant1->id, $tenant2->id],
+            'tenantids' => [$tenant1->id, $tenant2->id, $tenant1->id],
             'supervisortitle' => 'Ucitel',
             'supervisorstitle' => 'Ucitele',
             'subordinatetitle' => 'Zak',
@@ -190,6 +190,7 @@ final class framework_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('tool_murelation_tenant_allow', ['frameworkid' => $framework3->id, 'tenantid' => $tenant1->id]));
         $this->assertTrue($DB->record_exists('tool_murelation_tenant_allow', ['frameworkid' => $framework3->id, 'tenantid' => $tenant2->id]));
         $this->assertFalse($DB->record_exists('tool_murelation_tenant_allow', ['frameworkid' => $framework3->id, 'tenantid' => $tenant3->id]));
+        $this->assertSame(2, $DB->count_records('tool_murelation_tenant_allow', ['frameworkid' => $framework3->id]));
 
         $framework4 = framework::create((object)[
             'uimode' => framework::UIMODE_TEAMS,
@@ -313,6 +314,10 @@ final class framework_test extends \advanced_testcase {
         $tenant2 = $tenantgenerator->create_tenant();
         $tenant3 = $tenantgenerator->create_tenant();
 
+        /** @var \tool_murelation_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('tool_murelation');
+        $framework4 = $generator->create_framework(['uimode' => framework::UIMODE_SUPERVISORS, 'alltenants' => 0, 'tenantids' => [$tenant1->id]]);
+
         $framework3 = framework::update((object)[
             'id' => $framework3->id,
             'alltenants' => 0,
@@ -326,12 +331,15 @@ final class framework_test extends \advanced_testcase {
         $framework3 = framework::update((object)[
             'id' => $framework3->id,
             'alltenants' => 0,
-            'tenantids' => [$tenant2->id, $tenant3->id],
+            'tenantids' => [$tenant2->id, $tenant3->id, $tenant3->id],
         ]);
         $this->assertSame('0', $framework3->alltenants);
         $this->assertFalse($DB->record_exists('tool_murelation_tenant_allow', ['frameworkid' => $framework3->id, 'tenantid' => $tenant1->id]));
         $this->assertTrue($DB->record_exists('tool_murelation_tenant_allow', ['frameworkid' => $framework3->id, 'tenantid' => $tenant2->id]));
         $this->assertTrue($DB->record_exists('tool_murelation_tenant_allow', ['frameworkid' => $framework3->id, 'tenantid' => $tenant3->id]));
+        $this->assertSame(2, $DB->count_records('tool_murelation_tenant_allow', ['frameworkid' => $framework3->id]));
+        // Other frameworks are not affected.
+        $this->assertTrue($DB->record_exists('tool_murelation_tenant_allow', ['frameworkid' => $framework4->id, 'tenantid' => $tenant1->id]));
     }
 
     public function test_is_deletable(): void {
