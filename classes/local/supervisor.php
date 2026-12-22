@@ -57,7 +57,7 @@ final class supervisor {
                 throw new \invalid_parameter_exception('subordinate subuserid is required');
             }
             if (isset($data->subuserids)) {
-                debugging('subuserids data property is not meant to be use in Supervisors mode', DEBUG_DEVELOPER);
+                debugging('subuserids data property is not meant to be used in Supervisors mode', DEBUG_DEVELOPER);
             }
             $subuser = $DB->get_record('user', ['id' => $data->subuserid, 'deleted' => 0, 'confirmed' => 1], '*', MUST_EXIST);
             if (mulib::is_mutenancy_active()) {
@@ -116,7 +116,7 @@ final class supervisor {
                 }
             }
             if (isset($data->subuserid)) {
-                debugging('subuserid data property is not meant to be use in Teams mode', DEBUG_DEVELOPER);
+                debugging('subuserid data property is not meant to be used in Teams mode', DEBUG_DEVELOPER);
             }
         } else {
             throw new coding_exception('invalid framework uimode');
@@ -191,6 +191,9 @@ final class supervisor {
             $subuser = $DB->get_record('user', ['id' => $subordinate->userid, 'deleted' => 0]);
             if (!$subuser) {
                 throw new coding_exception('Invalid subordinate user detected for supervisor: ' . $oldsupervisor->id);
+            }
+            if (isset($record->userid) && $record->userid == $subuser->id) {
+                throw new \invalid_parameter_exception('supervisor cannot be own subordinate in supervisors mode');
             }
             if (mulib::is_mutenancy_active()) {
                 // Fix tenant if user moved and event missed.
@@ -340,12 +343,13 @@ final class supervisor {
 
         $framework = $DB->get_record('tool_murelation_framework', ['id' => $supervisor->frameworkid]);
 
-        $DB->delete_records('tool_murelation_subordinate', ['supervisorid' => $supervisor->id]);
-        $DB->delete_records('tool_murelation_supervisor', ['id' => $supervisor->id]);
-
         if ($framework && $framework->uimode == framework::UIMODE_TEAMS) {
+            // Must be done before the supervisor record is deleted.
             self::team_cohort_delete($supervisor->id);
         }
+
+        $DB->delete_records('tool_murelation_subordinate', ['supervisorid' => $supervisor->id]);
+        $DB->delete_records('tool_murelation_supervisor', ['id' => $supervisor->id]);
 
         role_unassign_all(['component' => 'tool_murelation', 'itemid' => $supervisor->id]);
 
